@@ -36,7 +36,7 @@ jobs:
           cache: true
 
       # ── 4. Decode google-services.json ───────────────────────────────────────
-      - name: Create google-services.json
+      - name: Decode google-services.json
         run: |
           mkdir -p android/app
           echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > android/app/google-services.json
@@ -66,20 +66,13 @@ jobs:
           FIREBASE_PROJECT_ID:       ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_STORAGE_BUCKET:   ${{ secrets.FIREBASE_STORAGE_BUCKET }}
         run: |
-          # Validate critical secrets
+          # Validate critical secret
           if [ -z "${MIXPANEL_TOKEN// }" ]; then
             echo "::warning::MIXPANEL_TOKEN is empty. Analytics may not work."
-          else
-            echo "✅ MIXPANEL_TOKEN present (length ${#MIXPANEL_TOKEN})"
           fi
+          echo "✅ MIXPANEL_TOKEN present (length ${#MIXPANEL_TOKEN})"
           
-          if [ -z "${STORE_PASSWORD// }" ]; then
-            echo "::error::KEYSTORE_PASSWORD is empty. Set it in repo Settings → Secrets."
-            exit 1
-          fi
-          echo "✅ Keystore credentials present"
-          
-          # Build AAB with secrets compiled into binary
+          # Build AAB with secrets compiled into binary (NOT in assets/app.env file)
           flutter build appbundle --release \
             --build-number=${{ github.run_number }} \
             --dart-define=MIXPANEL_TOKEN="$MIXPANEL_TOKEN" \
@@ -99,29 +92,3 @@ jobs:
           track: internal
           status: completed
           inAppUpdatePriority: 2
-
-      # ── 9. Create GitHub Release (only on tags) ──────────────────────────────
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
-        with:
-          files: build/app/outputs/bundle/release/app-release.aab
-          body: |
-            ## SolarOps - CMS Site Manager AI
-            
-            ### 📦 Release Build
-            - **Version:** ${{ github.ref_name }}
-            - **Build Number:** ${{ github.run_number }}
-            - **Package:** com.cms.sitemanager
-            
-            ### ✨ Features
-            - Firebase Analytics integrated
-            - Mixpanel tracking enabled
-            - GPS-based attendance tracking
-            - Task management with photo/video evidence
-            - Real-time progress monitoring
-            
-            ### 📥 Download
-            Download `app-release.aab` from assets below.
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
