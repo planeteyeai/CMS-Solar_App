@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../services/analytics_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/construction_backdrop.dart';
 
@@ -27,6 +28,10 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    
+    // Track screen view
+    AnalyticsService.instance.logScreenView('LoginScreen');
+    
     _animCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 800));
     _fadeAnim  = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
@@ -50,12 +55,22 @@ class _LoginScreenState extends State<LoginScreen>
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
+    // Track login attempt
+    AnalyticsService.instance.logEvent('login_attempt', parameters: {
+      'username': _userCtrl.text,
+    });
+
     final auth = context.read<AuthService>();
     final ok   = await auth.login(_userCtrl.text, _passCtrl.text);
 
     if (!mounted) return;
 
     if (!ok) {
+      // Track login failure
+      AnalyticsService.instance.logEvent('login_failed', parameters: {
+        'error': auth.error ?? 'Unknown error',
+      });
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(children: [

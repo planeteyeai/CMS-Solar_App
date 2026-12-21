@@ -1,0 +1,127 @@
+name: Build & Deploy to Google Play
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build_and_deploy:
+    name: Build AAB & Deploy
+    runs-on: ubuntu-latest
+    
+    steps:
+      # ── 1. Checkout ──────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # ── 2. Java ──────────────────────────────────────────────────────────────
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # ── 3. Flutter ───────────────────────────────────────────────────────────
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.0'
+          channel: stable
+          cache: true
+
+      # ── 4. Decode google-services.json ───────────────────────────────────────
+      - name: Create google-services.json
+        run: |
+          mkdir -p android/app
+          echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 --decode > android/app/google-services.json
+
+      # ── 5. Restore keystore from secret ──────────────────────────────────────
+      - name: Decode & write keystore
+        run: |
+          mkdir -p android/app
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/cms-release-key.jks
+
+      # ── 6. Install dependencies ──────────────────────────────────────────────
+      - name: Flutter pub get
+        run: flutter pub get
+
+      # ── 7. Build release AAB with secrets compiled in ────────────────────────
+      - name: Build App Bundle (AAB) with secure secrets
+        env:
+          KEY_ALIAS:      ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD:   ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_PATH:  ${{ github.workspace }}/android/app/cms-release-key.jks
+          # Analytics & Firebase
+          MIXPANEL_TOKEN:            ${{ secrets.MIXPANEL_TOKEN }}
+          FIREBASE_API_KEY_ANDROID:  ${{ secrets.FIREBASE_API_KEY_ANDROID }}
+          FIREBASE_APP_ID_ANDROID:   ${{ secrets.FIREBASE_APP_ID_ANDROID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID:       ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET:   ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+        run: |
+          # Validate critical secrets
+          if [ -z "${MIXPANEL_TOKEN// }" ]; then
+            echo "::warning::MIXPANEL_TOKEN is empty. Analytics may not work."
+          else
+            echo "✅ MIXPANEL_TOKEN present (length ${#MIXPANEL_TOKEN})"
+          fi
+          
+          if [ -z "${STORE_PASSWORD// }" ]; then
+            echo "::error::KEYSTORE_PASSWORD is empty. Set it in repo Settings → Secrets."
+            exit 1
+          fi
+          echo "✅ Keystore credentials present"
+          
+          # Build AAB with secrets compiled into binary
+          flutter build appbundle --release \
+            --build-number=${{ github.run_number }} \
+            --dart-define=MIXPANEL_TOKEN="$MIXPANEL_TOKEN" \
+            --dart-define=FIREBASE_API_KEY_ANDROID="$FIREBASE_API_KEY_ANDROID" \
+            --dart-define=FIREBASE_APP_ID_ANDROID="$FIREBASE_APP_ID_ANDROID" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_STORAGE_BUCKET="$FIREBASE_STORAGE_BUCKET"
+
+      # ── 8. Deploy to Google Play ─────────────────────────────────────────────
+      - name: Deploy to Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.cms.sitemanager
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          track: internal
+          status: completed
+          inAppUpdatePriority: 2
+
+      # ── 9. Create GitHub Release (only on tags) ──────────────────────────────
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: build/app/outputs/bundle/release/app-release.aab
+          body: |
+            ## SolarOps - CMS Site Manager AI
+            
+            ### 📦 Release Build
+            - **Version:** ${{ github.ref_name }}
+            - **Build Number:** ${{ github.run_number }}
+            - **Package:** com.cms.sitemanager
+            
+            ### ✨ Features
+            - Firebase Analytics integrated
+            - Mixpanel tracking enabled
+            - GPS-based attendance tracking
+            - Task management with photo/video evidence
+            - Real-time progress monitoring
+            
+            ### 📥 Download
+            Download `app-release.aab` from assets below.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -9,6 +9,7 @@ import '../../services/auth_service.dart';
 import '../../services/checkin_service.dart';
 import '../../services/task_service.dart';
 import '../../services/weather_service.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_card.dart';
 import '../../widgets/profile_photo.dart';
@@ -34,6 +35,10 @@ class _SeHomeTabState extends State<SeHomeTab> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    
+    // Track screen view
+    AnalyticsService.instance.logScreenView('SeHomeTab');
+    
     WidgetsBinding.instance.addObserver(this);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
@@ -73,8 +78,20 @@ class _SeHomeTabState extends State<SeHomeTab> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _checkIn() async {
-    final err = await context.read<CheckInService>().checkIn(context.read<AuthService>());
+    final auth = context.read<AuthService>();
+    final err = await context.read<CheckInService>().checkIn(auth);
+    
     if (!mounted) return;
+    
+    if (err == null) {
+      // Track successful check-in
+      AnalyticsService.instance.logCheckIn(
+        auth.profile!.id.toString(),
+        auth.profile!.primaryProjectName ?? 'Unknown',
+        true,
+      );
+    }
+    
     _toast(err ?? 'Checked in. Your attendance is now visible to your team lead.');
   }
 
@@ -98,8 +115,20 @@ class _SeHomeTabState extends State<SeHomeTab> with WidgetsBindingObserver {
       ),
     );
     if (ok != true) return;
+    
     final msg = await svc.checkOut(auth);
-    if (mounted) _toast(msg ?? 'Checked out. Have a good rest of the day.');
+    
+    if (mounted) {
+      if (msg == null) {
+        // Track successful check-out
+        AnalyticsService.instance.logCheckIn(
+          auth.profile!.id.toString(),
+          auth.profile!.primaryProjectName ?? 'Unknown',
+          false,
+        );
+      }
+      _toast(msg ?? 'Checked out. Have a good rest of the day.');
+    }
   }
 
   String _place(String? project) {

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/site_task.dart';
 import '../../services/auth_service.dart';
 import '../../services/task_service.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/task_widgets.dart';
 import '../../widgets/ui_kit.dart';
@@ -35,6 +36,10 @@ class _ProgressTabState extends State<ProgressTab> {
   @override
   void initState() {
     super.initState();
+    
+    // Track screen view
+    AnalyticsService.instance.logScreenView('ProgressTab');
+    
     widget.project.addListener(_onProject);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadUpdates();

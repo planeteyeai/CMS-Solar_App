@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import 'services/auth_service.dart';
 import 'services/checkin_service.dart';
 import 'services/task_service.dart';
+import 'services/analytics_service.dart';
+import 'services/analytics_observer.dart';
 import 'screens/login_screen.dart';
 import 'screens/site_engineer/se_shell.dart';
 import 'screens/manager/manager_shell.dart';
@@ -15,6 +18,7 @@ import 'widgets/construction_backdrop.dart';
 import 'widgets/journey_loader.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +27,21 @@ Future<void> main() async {
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+
+  // Initialize Firebase
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    debugPrint('✅ Firebase initialized');
+  } catch (e) {
+    debugPrint('❌ Firebase initialization failed: $e');
+  }
+
+  // Initialize Analytics (Firebase + Mixpanel)
+  await AnalyticsService.instance.initialize(
+    mixpanelToken: 'YOUR_MIXPANEL_TOKEN_HERE', // Replace with your actual token
+  );
 
   // Saved theme (Dark / Regular / Light) must be known before the first frame.
   final themeController = await ThemeController.load();
@@ -85,6 +104,9 @@ class _CmsSiteManagerAppState extends State<CmsSiteManagerApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.themeFor(_shown),
       home: const _Root(),
+      navigatorObservers: [
+        AnalyticsNavigationObserver(),
+      ],
     );
   }
 }

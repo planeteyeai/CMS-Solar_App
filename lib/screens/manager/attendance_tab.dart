@@ -6,6 +6,7 @@ import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../services/monitoring_service.dart';
 import '../../services/site_status_service.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
 import '../../widgets/user_avatar.dart';
@@ -43,6 +44,10 @@ class _AttendanceTabState extends State<AttendanceTab> {
   @override
   void initState() {
     super.initState();
+    
+    // Track screen view
+    AnalyticsService.instance.logScreenView('AttendanceTab');
+    
     widget.project.addListener(_projectChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadToday());
   }

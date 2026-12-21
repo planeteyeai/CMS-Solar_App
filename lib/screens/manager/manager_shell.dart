@@ -5,6 +5,7 @@ import '../../models/user_profile.dart';
 import '../../services/auth_service.dart';
 import '../../services/checkin_service.dart';
 import '../../services/task_service.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
 import 'progress_tab.dart';
@@ -30,6 +31,14 @@ class _ManagerShellState extends State<ManagerShell> {
 
   /// '' means "all projects".
   final ValueNotifier<String> _project = ValueNotifier<String>('');
+
+  @override
+  void initState() {
+    super.initState();
+    
+    // Track screen view
+    AnalyticsService.instance.logScreenView('ManagerShell');
+  }
 
   @override
   void dispose() {

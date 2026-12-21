@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/checkin_service.dart';
 import '../../services/task_service.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
 import '../theme_screen.dart';
@@ -22,6 +23,14 @@ class SiteEngineerShell extends StatefulWidget {
 class _SiteEngineerShellState extends State<SiteEngineerShell> {
   int _tab = 0;
   final _historyKey = GlobalKey<SeHistoryTabState>();
+
+  @override
+  void initState() {
+    super.initState();
+    
+    // Track shell screen view
+    AnalyticsService.instance.logScreenView('SiteEngineerShell');
+  }
 
   Future<void> _logout() async {
     context.read<CheckInService>().reset();
@@ -43,6 +52,16 @@ class _SiteEngineerShellState extends State<SiteEngineerShell> {
         index: _tab,
         onTap: (i) {
           setState(() => _tab = i);
+          
+          // Track tab navigation
+          final tabNames = ['Home', 'Tasks', 'History', 'Theme'];
+          if (i < tabNames.length) {
+            AnalyticsService.instance.logEvent('tab_navigation', parameters: {
+              'tab_name': tabNames[i],
+              'tab_index': i,
+            });
+          }
+          
           if (i == 2) _historyKey.currentState?.reload();
         },
         items: const [

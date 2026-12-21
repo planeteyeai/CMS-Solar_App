@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import '../models/user_profile.dart';
+import 'analytics_service.dart';
 
 /// Handles JWT authentication against POST /api/token/
 /// and profile fetching from GET /api/accounts/me/.
@@ -105,6 +106,19 @@ class AuthService extends ChangeNotifier {
 
         // The profile is now authoritative. Notify the root router only after
         // both token and /me profile are ready.
+        
+        // Track login event in analytics
+        AnalyticsService.instance.setUserId(_profile!.id.toString());
+        AnalyticsService.instance.setUserProperties({
+          'role': _profile!.appRole.name,
+          'username': _profile!.username,
+        });
+        AnalyticsService.instance.logLogin(
+          'credentials',
+          _profile!.id.toString(),
+          _profile!.appRole.name,
+        );
+        
         _loading = false;
         notifyListeners();
         return true;
@@ -137,6 +151,12 @@ class AuthService extends ChangeNotifier {
   // ── Logout ────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
+    // Track logout event before clearing session
+    if (_profile != null) {
+      AnalyticsService.instance.logLogout(_profile!.id.toString());
+      AnalyticsService.instance.reset();
+    }
+    
     await _clearSession();
     notifyListeners();
   }

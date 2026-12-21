@@ -16,6 +16,7 @@ import '../../services/evidence_store.dart';
 import '../../services/evidence_uploader.dart';
 import '../../services/task_service.dart';
 import '../../services/uuid_util.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ai_report.dart';
 import '../../widgets/task_widgets.dart';
@@ -75,7 +76,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   void initState() {
     super.initState();
     _order = context.read<TaskStore>().byId(widget.taskId)?.order ?? 0;
+    
+    // Track task detail view
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final task = _task;
+      AnalyticsService.instance.logScreenView('TaskDetailScreen', properties: {
+        'task_id': task.id.toString(),
+        'task_name': task.name,
+        'task_status': task.status,
+      });
+      
       _loadMedia();
       _loadHistory();
     });

@@ -45,3 +45,9 @@ android/local.properties
 env.json
 env.debug.json
 env.release.json
+android/key.properties
+android/app/cms-release-key.jks
+android/app/google-services.json
+
+# Gradle cache files (too large)
+android/.gradle/
