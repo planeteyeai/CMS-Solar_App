@@ -22,7 +22,7 @@ if (keystorePropertiesFile.exists()) {
 
 // Support GitHub Actions environment variables for CI/CD
 def keystorePassword = System.getenv("STORE_PASSWORD") ?: keystoreProperties.getProperty('storePassword')
-def keyPassword = System.getenv("KEY_PASSWORD") ?: keystoreProperties.getProperty('keyPassword')
+def keyPasswordValue = System.getenv("KEY_PASSWORD") ?: keystoreProperties.getProperty('keyPassword')
 def keyAliasValue = System.getenv("KEY_ALIAS") ?: keystoreProperties.getProperty('keyAlias')
 def keystorePath = System.getenv("KEYSTORE_PATH") ?: keystoreProperties.getProperty('storeFile')
 
@@ -62,11 +62,11 @@ android {
     signingConfigs {
         release {
             // Use environment variables in CI or key.properties locally
-            if (keystorePassword && keyPassword && keyAliasValue && keystorePath) {
+            if (keystorePassword && keyPasswordValue && keyAliasValue && keystorePath) {
                 storeFile file(keystorePath)
                 storePassword keystorePassword
                 keyAlias keyAliasValue
-                keyPassword keyPassword
+                keyPassword keyPasswordValue
             } else if (keystorePropertiesFile.exists()) {
                 storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
                 storePassword keystoreProperties['storePassword']
