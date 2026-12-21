@@ -79,7 +79,11 @@ void main() {
     expect(find.text('Account Information'), findsOneWidget);
 
     // Verify Danger Zone
-    final deleteBtnFinder = find.widgetWithText(ElevatedButton, 'DELETE ACCOUNT');
+    // ElevatedButton.icon is a private subclass on some Flutter versions.
+    final deleteBtnFinder = find.ancestor(
+      of: find.text('DELETE ACCOUNT'),
+      matching: find.byWidgetPredicate((w) => w is ElevatedButton),
+    );
     await tester.scrollUntilVisible(
       deleteBtnFinder,
       300,
