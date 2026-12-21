@@ -52,7 +52,7 @@ android {
 
     defaultConfig {
         applicationId "com.cms.sitemanager"
-        minSdkVersion flutter.minSdkVersion
+        minSdkVersion 24  // Required by Google Play automatic protection
         targetSdkVersion 36  // Updated to meet Google Play requirements
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
