@@ -140,7 +140,9 @@ class _ServerCheckScreenState extends State<ServerCheckScreen> {
   String _report() {
     final b = StringBuffer()
       ..writeln('Server: ${ApiConfig.base}')
-      ..writeln('AI: runs on the server (${AiConfig.endpoint}); no key in the app')
+      ..writeln('AI gateway: ${ApiConfig.aiGatewayBase}')
+      ..writeln(
+          'AI path: ${AiConfig.usesServerGateway ? 'gateway (JWT)' : 'client Gemini'}')
       ..writeln();
     for (final r in _results) {
       b.writeln('${r.level == _Level.ok ? 'OK  ' : r.level == _Level.warn ? 'WARN' : 'FAIL'} '
@@ -193,7 +195,8 @@ class _ServerCheckScreenState extends State<ServerCheckScreen> {
                 Icon(Icons.verified_user_rounded, size: 18, color: AppTheme.accentGreen),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('AI runs on the server. There is no AI key in this app.',
+                  child: Text(
+                      'AI analysis runs on gateway ${ApiConfig.aiGatewayBase}. There is no Gemini key in this app.',
                       style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
                 ),
               ]),

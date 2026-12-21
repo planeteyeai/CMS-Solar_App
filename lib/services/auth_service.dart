@@ -27,9 +27,15 @@ class AuthService extends ChangeNotifier {
 
   // ── Public getters ────────────────────────────────────────────────────────
   UserProfile? get profile      => _profile;
+  String?      get accessToken  => _accessToken;
   bool         get loading      => _loading;
   String?      get error        => _error;
   bool         get isLoggedIn   => _profile != null && _accessToken != null;
+
+  void setProfileForTesting(UserProfile? profile) {
+    _profile = profile;
+    notifyListeners();
+  }
 
   // ── Initialise (called once at startup) ──────────────────────────────────
 
@@ -148,6 +154,26 @@ class AuthService extends ChangeNotifier {
     return false;
   }
 
+  /// Re-fetch /api/accounts/me/ so role and project assignments stay current
+  /// when a superadmin updates users / roles on the website.
+  Future<bool> refreshProfile() async {
+    if (_accessToken == null) return false;
+    final ok = await _fetchProfile();
+    if (!ok) {
+      final refreshed = await _doRefresh();
+      if (refreshed) {
+        final again = await _fetchProfile();
+        if (again) {
+          notifyListeners();
+          return true;
+        }
+      }
+      return false;
+    }
+    notifyListeners();
+    return true;
+  }
+
   // ── Logout ────────────────────────────────────────────────────────────────
 
   Future<void> logout() async {
@@ -159,6 +185,110 @@ class AuthService extends ChangeNotifier {
     
     await _clearSession();
     notifyListeners();
+  }
+
+  /// Soft-deletes the current account using the documented self-service route:
+  /// POST /api/accounts/me/deactivate/ with {"confirmation": "DELETE"}.
+  /// Setting is_active=false.
+  /// On success, clears client session tokens and returns null.
+  /// On failure, returns a user-facing error message.
+  Future<String?> deleteAccount({String confirmation = 'DELETE'}) async {
+    final response = await authenticatedRequest(
+      'POST',
+      ApiConfig.deactivateAccountUrl,
+      body: {'confirmation': confirmation.trim()},
+    );
+
+    if (response == null) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+    if (response.statusCode == 200) {
+      await _clearSession();
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map<String, dynamic>) {
+        final detail = body['detail'];
+        if (detail is String && detail.isNotEmpty) return detail;
+        final error = body['error'];
+        if (error is String && error.isNotEmpty) return error;
+        final confirmationErrors = body['confirmation'];
+        if (confirmationErrors is List && confirmationErrors.isNotEmpty) {
+          return confirmationErrors.first.toString();
+        }
+        if (confirmationErrors is String && confirmationErrors.isNotEmpty) {
+          return confirmationErrors;
+        }
+        final nonFieldErrors = body['non_field_errors'];
+        if (nonFieldErrors is List && nonFieldErrors.isNotEmpty) {
+          return nonFieldErrors.first.toString();
+        }
+      }
+    } catch (_) {}
+
+    return 'Account deletion failed (${response.statusCode}). Please try again.';
+  }
+
+  /// Self-service profile update via PATCH /api/accounts/me/.
+  /// Does not change username, role, or is_active. All fields optional.
+  /// Returns null on success or user-facing error message on failure.
+  Future<String?> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? email,
+    String? phone,
+  }) async {
+    final payload = <String, dynamic>{};
+    if (firstName != null) payload['first_name'] = firstName.trim();
+    if (lastName != null) payload['last_name'] = lastName.trim();
+    if (email != null) payload['email'] = email.trim();
+    if (phone != null) payload['phone'] = phone.trim();
+
+    if (payload.isEmpty) return null;
+
+    final response = await authenticatedRequest(
+      'PATCH',
+      ApiConfig.meUrl,
+      body: payload,
+    );
+
+    if (response == null) {
+      return 'Could not reach the server. Check your connection and try again.';
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      try {
+        final body = jsonDecode(response.body);
+        if (body is Map<String, dynamic>) {
+          _profile = UserProfile.fromJson(body);
+          notifyListeners();
+          return null;
+        }
+      } catch (_) {}
+      await _fetchProfile();
+      notifyListeners();
+      return null;
+    }
+
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map<String, dynamic>) {
+        final emailErr = body['email'];
+        if (emailErr is List && emailErr.isNotEmpty) {
+          return emailErr.first.toString();
+        }
+        if (emailErr is String && emailErr.isNotEmpty) return emailErr;
+        final detail = body['detail'];
+        if (detail is String && detail.isNotEmpty) return detail;
+        final error = body['error'];
+        if (error is String && error.isNotEmpty) return error;
+      }
+    } catch (_) {}
+
+    return 'Profile update failed (${response.statusCode}). Please try again.';
   }
 
   // ── Authenticated HTTP helpers (used by CheckInService) ──────────────────

@@ -25,6 +25,8 @@ class AppTheme {
   static Color get accentRed => _c(Slot.accentRed);
   static Color get amber => _c(Slot.amber);
   static Color get aiColor => _c(Slot.aiColor); // the assistant (robot)
+  /// Alias kept for delivery screens that still reference aiPurple.
+  static Color get aiPurple => aiColor;
 
   // Surfaces
   static Color get surface => _c(Slot.surface);

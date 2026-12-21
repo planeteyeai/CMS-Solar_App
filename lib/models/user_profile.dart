@@ -38,6 +38,7 @@ class UserProfile {
   final String firstName;
   final String lastName;
   final String highestRole;
+  final String phone;
   final List<String> groups;
   final bool isStaff;
   final bool isSuperuser;
@@ -51,6 +52,7 @@ class UserProfile {
     required this.firstName,
     required this.lastName,
     required this.highestRole,
+    this.phone = '',
     required this.groups,
     required this.isStaff,
     required this.isSuperuser,
@@ -150,6 +152,7 @@ class UserProfile {
       firstName: (j['first_name'] ?? '').toString(),
       lastName: (j['last_name'] ?? '').toString(),
       highestRole: (j['highest_role'] ?? j['role'] ?? '').toString(),
+      phone: (j['phone'] ?? '').toString(),
       groups: groups,
       isStaff: j['is_staff'] == true,
       isSuperuser: j['is_superuser'] == true,

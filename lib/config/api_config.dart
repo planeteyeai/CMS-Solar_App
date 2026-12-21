@@ -1,8 +1,8 @@
 /// ─────────────────────────────────────────────────────────────────────────────
-/// CMS Site Manager AI — API Configuration
+/// SolarOps — API Configuration
 ///
 /// HOW TO CHANGE THE SERVER ADDRESS
-///   Production API  →  https://civil-works-site-monitoring-sd7d.vercel.app
+///   Production API  →  https://solar-backend-production-e9a8053f.up.railway.app
 /// ─────────────────────────────────────────────────────────────────────────────
 
 class ApiConfig {
@@ -15,7 +15,7 @@ class ApiConfig {
   //   flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8009    (real phone, same Wi-Fi)
   static const String _base = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://civil-works-site-monitoring-sd7d.vercel.app',
+    defaultValue: 'https://solar-backend-production-e9a8053f.up.railway.app',
   );
 
   /// Base URL, exposed so the superadmin data explorer can resolve paths.
@@ -31,6 +31,8 @@ class ApiConfig {
   static const String tokenUrl        = '$_base/api/token/';
   static const String tokenRefreshUrl = '$_base/api/token/refresh/';
   static const String meUrl           = '$_base/api/accounts/me/';
+  static const String deactivateAccountUrl =
+      '$_base/api/accounts/me/deactivate/';
 
   // ── Worker / Attendance ───────────────────────────────────────────────────
   static const String workerLocationUrl = '$_base/api/worker/location/';
@@ -69,6 +71,32 @@ class ApiConfig {
   static const String siteTaskFeedUrl =
       '$_base/api/projects-data/site-task-updates/';
 
+  /// Project multimedia / evidence repository (photos, AI detection results).
+  static const String projectsEvidenceUrl = '$_base/api/projects-data/evidence/';
+
+  /// Milestones maintained by superadmin / Milestone Center (Mongo-backed).
+  static const String milestonesUrl = '$_base/api/projects-data/milestones/';
+
+  /// Daily Progress Report (F06) — filled from AI analysis after site evidence.
+  static const String dprUrl = '$_base/api/dpr/';
+
+  // ── AI Gateway (FastAPI — Gemini key stays on server) ─────────────────────
+  /// Override at build time: --dart-define=AI_GATEWAY_URL=https://ai.yourhost.com
+  static const String aiGatewayBase = String.fromEnvironment(
+    'AI_GATEWAY_URL',
+    defaultValue: 'https://cmsai-production.up.railway.app',
+  );
+
+  static String get aiAnalyzeUrl {
+    final root = aiGatewayBase.replaceAll(RegExp(r'/+$'), '');
+    return '$root/v1/analyze';
+  }
+
+  static String get aiHealthUrl {
+    final root = aiGatewayBase.replaceAll(RegExp(r'/+$'), '');
+    return '$root/health';
+  }
+
   // ── Live tracking + profile picture ───────────────────────────────────────
   static const String liveLocationsUrl = '$_base/api/dashboard/live-locations/';
   static const String workerPathUrl = '$_base/api/dashboard/worker-path/';
@@ -94,19 +122,32 @@ class ApiConfig {
 
 /// AI analysis configuration.
 ///
-/// There is NO AI key in this app. Analysis goes through the backend
-/// (POST /api/accounts/ai/generate/), which holds the key.
+/// Production uses [ApiConfig.aiAnalyzeUrl] (gateway + JWT). Client Gemini is
+/// only for local experiments when ALLOW_CLIENT_GEMINI=true and a key is set.
 class AiConfig {
   AiConfig._();
 
-  /// AI runs on the backend (the Gemini key lives only on the server and never in this app).
-  /// Same login token as the rest of the app; the client timeout must be 90 seconds.
-  static String get endpoint => '${ApiConfig.base}/api/accounts/ai/generate/';
+  static const String _defineKey =
+      String.fromEnvironment('AI_API_KEY', defaultValue: '');
 
-  /// The backend allows about 4 MB per request.
-  static const int maxBodyBytes = 4 * 1000 * 1000;
+  /// Only for local experiments when AI_GATEWAY is unavailable.
+  static const bool allowClientGemini = bool.fromEnvironment(
+    'ALLOW_CLIENT_GEMINI',
+    defaultValue: false,
+  );
 
-  static const Duration timeout = Duration(seconds: 90);
+  static String get apiKey => _defineKey;
+
+  static bool get isConfigured => allowClientGemini && apiKey.isNotEmpty;
+
+  /// Server-side analysis is the default path (no APK key required).
+  static bool get usesServerGateway => !isConfigured;
+
+  /// Model used for optional on-device Gemini fallback.
+  static const String model = 'gemini-3.5-flash-lite';
+
+  static String get endpoint =>
+      'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent';
 }
 
 /// Map tiles. The default OpenStreetMap server is fine for testing; for production

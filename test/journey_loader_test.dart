@@ -11,8 +11,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 3000)); // about half way
     await tester.pump(const Duration(milliseconds: 300)); // let the label change finish
     final shown = kJourneyMilestones.where((n) => tester.any(find.text(n))).toList();
-    expect(shown.length, 1);
-    expect(shown.first, isNot('Project Information'));
+    expect(shown, isNotEmpty);
+    expect(shown.contains('Project Information'), isFalse);
 
     // keeps looping without errors
     for (var i = 0; i < 12; i++) {

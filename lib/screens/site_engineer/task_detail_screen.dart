@@ -12,6 +12,7 @@ import '../../models/site_task.dart';
 import '../../services/ai_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/checkin_service.dart';
+import '../../services/dpr_service.dart';
 import '../../services/evidence_store.dart';
 import '../../services/evidence_uploader.dart';
 import '../../services/task_service.dart';
@@ -21,6 +22,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/ai_report.dart';
 import '../../widgets/task_widgets.dart';
 import '../../widgets/ui_kit.dart';
+import 'dpr_review_screen.dart';
 
 /// Task page: add evidence → AI estimates progress → engineer reviews/edits → save.
 class TaskDetailScreen extends StatefulWidget {
@@ -256,11 +258,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       final images = <Uint8List>[
         for (final m in latest) await File(m.path).readAsBytes(),
       ];
+      final token = context.read<AuthService>().accessToken;
+      if (token == null || token.isEmpty) {
+        throw const AiException('Please log in again to run AI analysis.');
+      }
       final result = await AiService.analyzeTask(
-        auth: context.read<AuthService>(),
         images: images,
         task: _task,
+        accessToken: token,
         projectName: store.projectName,
+        storeImagesOnServer: true,
       );
       if (!mounted) return;
       final pct = result.progressPercent.roundToDouble();
@@ -284,6 +291,50 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         _analysing = false;
       });
     }
+  }
+
+  Map<String, dynamic> _analysisPayload(TaskAnalysis a) {
+    final savedQty =
+        _qtyRows.map((r) => r.toReading()).where((q) => !q.isEmpty).toList();
+    final analysis = a.toJson();
+    analysis['quantities'] = savedQty.map((q) => q.toJson()).toList();
+    analysis['ai_quantities'] = a.quantities.map((q) => q.toJson()).toList();
+    analysis['quantities_edited'] =
+        !QuantityReading.sameList(savedQty, a.quantities);
+    return analysis;
+  }
+
+  Future<void> _openDprForm({double? lat, double? lon, SiteTask? task}) async {
+    final a = _analysis;
+    if (a == null) return;
+    final auth = context.read<AuthService>();
+    final store = context.read<TaskStore>();
+    final t = task ?? _task;
+    final summaryText = _summaryCtrl.text.trim();
+    final remarksText = _remarksCtrl.text.trim();
+    final findings = _findingsCtrl.text
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final draft = DprApi.draftFromAnalysis(
+      auth,
+      task: t,
+      analysis: _analysisPayload(a),
+      summary: summaryText,
+      findings: findings,
+      remarks: remarksText,
+      progressPercent: _percent,
+      milestone: store.milestoneFor(t),
+      lat: lat,
+      lon: lon,
+    );
+    final dprId = await Navigator.push<int?>(
+      context,
+      MaterialPageRoute(builder: (_) => DprReviewScreen(initial: draft)),
+    );
+    if (!mounted || dprId == null) return;
+    _toast('DPR submitted (#$dprId).');
   }
 
   // ── Save ─────────────────────────────────────────────────────────────────
@@ -433,8 +484,35 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     store.applySaved(result.task!);
     await _loadMedia();
     if (!mounted) return;
+
+    // Open AI-filled DPR while analysis is still in memory (before clearing).
+    final openDpr = !result.local && _analysis != null;
+    final dprLat = pos?.latitude;
+    final dprLon = pos?.longitude;
+    final savedTask = result.task!;
+
     setState(() {
       _saving = false;
+    });
+    final extraNote = extraPhotos > 0
+        ? ' $extraPhotos more photo${extraPhotos == 1 ? '' : 's'} are still waiting: analyse and save again to store them.'
+        : '';
+    final message = warning ??
+        (result.local
+            ? 'Saved on this phone: ${savedTask.progress.round()}%. It will upload automatically when the server is ready.'
+            : 'Progress saved: ${savedTask.progress.round()}% · visible to your team lead, manager and superadmin.');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message + extraNote),
+      duration: Duration(seconds: (warning != null || extraNote.isNotEmpty) ? 10 : 4),
+    ));
+    _loadHistory();
+    store.load(auth, silent: true);
+
+    if (openDpr && mounted) {
+      await _openDprForm(lat: dprLat, lon: dprLon, task: savedTask);
+    }
+    if (!mounted) return;
+    setState(() {
       _analysis = null;
       _analysedIds = [];
       _aiPercent = null;
@@ -443,19 +521,6 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       _remarksCtrl.clear();
       _replaceQuantities(const []);
     });
-    final extraNote = extraPhotos > 0
-        ? ' $extraPhotos more photo${extraPhotos == 1 ? '' : 's'} are still waiting: analyse and save again to store them.'
-        : '';
-    final message = warning ??
-        (result.local
-            ? 'Saved on this phone: ${result.task!.progress.round()}%. It will upload automatically when the server is ready.'
-            : 'Progress saved: ${result.task!.progress.round()}% · visible to your team lead, manager and superadmin.');
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message + extraNote),
-      duration: Duration(seconds: (warning != null || extraNote.isNotEmpty) ? 10 : 4),
-    ));
-    _loadHistory();
-    store.load(auth, silent: true);
   }
 
   // ── UI ───────────────────────────────────────────────────────────────────
@@ -844,6 +909,27 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         const SizedBox(height: 6),
         TextField(controller: _remarksCtrl, minLines: 2, maxLines: 5,
             decoration: const InputDecoration(hintText: 'Add any notes about the work done…')),
+
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.aiColor,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: _saving ? null : () => _openDprForm(),
+            icon: const Icon(Icons.description_rounded),
+            label: const Text('OPEN DPR FORM (AI-FILLED)'),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'Preview and edit the full daily progress report before submit. Saving progress also opens this form when online.',
+            style: TextStyle(color: AppTheme.textMuted, fontSize: 12, height: 1.35),
+          ),
+        ),
 
         if (_analysedIds.isNotEmpty) ...[
           const SizedBox(height: 14),

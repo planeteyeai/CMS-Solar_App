@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'services/app_update.dart';
 import 'services/auth_service.dart';
 import 'services/checkin_service.dart';
 import 'services/task_service.dart';
@@ -74,11 +75,15 @@ class CmsSiteManagerApp extends StatefulWidget {
 class _CmsSiteManagerAppState extends State<CmsSiteManagerApp> {
   late final ThemeController _theme = context.read<ThemeController>();
   late AppThemeMode _shown = _theme.mode;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
     super.initState();
     _theme.addListener(_onThemeChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppUpdate.prompt(messenger: _messengerKey.currentState);
+    });
   }
 
   @override
@@ -100,8 +105,9 @@ class _CmsSiteManagerAppState extends State<CmsSiteManagerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'CMS Site Manager AI',
+      title: 'SolarOps',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.themeFor(_shown),
       home: const _Root(),
       navigatorObservers: [
@@ -165,32 +171,13 @@ class _Splash extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 64, height: 64,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: LinearGradient(
-                        colors: [AppTheme.primary, AppTheme.accent],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primary.withOpacity(AppTheme.isLight ? 0.2 : 0.45),
-                          blurRadius: 20, spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.engineering_rounded, color: Colors.white, size: 32),
+                  Image.asset(
+                    'assets/images/solarops_logo.png',
+                    width: 220,
+                    fit: BoxFit.contain,
                   ),
-                  const SizedBox(height: 14),
-                  Text('CMS Site Manager AI',
-                      style: TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.5,
-                      )),
-                  const SizedBox(height: 4),
-                  Text('Solar Site Construction Management',
+                  const SizedBox(height: 8),
+                  Text('Solar Site Monitoring & Operations',
                       style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
                   const SizedBox(height: 20),
                   Container(

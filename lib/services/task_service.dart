@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
+import '../models/milestone.dart';
 import '../models/site_task.dart';
 import '../models/user_profile.dart';
 import 'local_task_repo.dart';
 import 'api_helpers.dart';
 import 'auth_service.dart';
+import 'milestone_service.dart';
 
 class TaskListResult {
   final int? projectId;
@@ -175,6 +177,7 @@ class TaskStore extends ChangeNotifier {
   String _projectName = '';
   TaskSummary _summary = TaskSummary.empty;
   List<SiteTask> _tasks = [];
+  List<ProjectMilestone> _milestones = [];
   bool _local = false;
   int _pending = 0;
 
@@ -191,6 +194,9 @@ class TaskStore extends ChangeNotifier {
   String get projectName => _projectName;
   TaskSummary get summary => _summary;
   List<SiteTask> get tasks => _tasks;
+
+  /// Live milestones from the website (superadmin Milestone Center).
+  List<ProjectMilestone> get milestones => _milestones;
 
   SiteTask? byOrder(int order) {
     for (final t in _tasks) {
@@ -217,11 +223,30 @@ class TaskStore extends ChangeNotifier {
     return p.assignedProjects.isNotEmpty ? p.assignedProjects.first.id : null;
   }
 
+  /// Best matching leaf milestone for a site task (by name).
+  ProjectMilestone? milestoneFor(SiteTask task) {
+    final key = task.name.trim().toLowerCase();
+    if (key.isEmpty) return null;
+    for (final m in _milestones) {
+      if (!m.isLeaf) continue;
+      if (m.name.trim().toLowerCase() == key) return m;
+    }
+    for (final m in _milestones) {
+      if (!m.isLeaf) continue;
+      final n = m.name.trim().toLowerCase();
+      if (n.contains(key) || key.contains(n)) return m;
+    }
+    return null;
+  }
+
   Future<void> load(AuthService auth, {bool silent = false}) async {
     if (_loading) return;
     _loading = true;
     if (!silent) notifyListeners();
     try {
+      // Roles / project assignments can change on the website at any time.
+      await auth.refreshProfile();
+
       var r = await TaskApi.fetchTasks(auth, projectId: _preferredProjectId(auth));
       _local = TaskApi.localMode;
       if (!_local && r.projectId != null) {
@@ -234,6 +259,21 @@ class TaskStore extends ChangeNotifier {
       _projectName = r.projectName;
       _summary = r.summary;
       _tasks = r.tasks;
+
+      // Pull milestones so superadmin edits show up without a new APK.
+      if (!_local && r.projectId != null && r.projectId! > 0) {
+        try {
+          _milestones =
+              await MilestoneApi.fetchWorkItems(auth, projectId: r.projectId!);
+          _tasks = _alignTasksWithMilestones(_tasks, _milestones);
+          _summary = _summaryFrom(_tasks);
+        } catch (_) {
+          // Tasks still work if the milestone service is briefly unavailable.
+        }
+      } else {
+        _milestones = [];
+      }
+
       _error = null;
       _loaded = true;
     } catch (e) {
@@ -244,19 +284,68 @@ class TaskStore extends ChangeNotifier {
     }
   }
 
-  /// Apply a saved update immediately (before the next refresh).
-  void applySaved(SiteTask updated) {
-    _tasks = [for (final t in _tasks) t.id == updated.id ? updated : t];
-    final total = _tasks.length;
-    final done = _tasks.where((t) => t.isDone).length;
-    final prog = _tasks.where((t) => t.isInProgress).length;
-    _summary = TaskSummary(
+  /// Prefer milestone naming/status when the website list is the source of truth.
+  static List<SiteTask> _alignTasksWithMilestones(
+    List<SiteTask> tasks,
+    List<ProjectMilestone> milestones,
+  ) {
+    if (milestones.isEmpty) return tasks;
+    final byName = <String, ProjectMilestone>{
+      for (final m in milestones) m.name.trim().toLowerCase(): m,
+    };
+    return [
+      for (final t in tasks)
+        () {
+          final m = byName[t.name.trim().toLowerCase()];
+          if (m == null) return t;
+          final desc = m.description.isNotEmpty
+              ? m.description
+              : (m.completionCriteria.isNotEmpty
+                  ? m.completionCriteria
+                  : t.description);
+          var status = t.status;
+          var progress = t.progress;
+          if (m.isCompleted && progress < 100) {
+            status = 'done';
+            progress = 100;
+          }
+          return SiteTask(
+            id: t.id,
+            projectId: t.projectId,
+            projectName:
+                t.projectName.isNotEmpty ? t.projectName : m.projectName,
+            order: t.order,
+            name: m.name.isNotEmpty ? m.name : t.name,
+            description: desc,
+            progress: progress,
+            status: status,
+            updatedAt: t.updatedAt,
+            updatedBy: t.updatedBy,
+            updatesCount: t.updatesCount,
+          );
+        }(),
+    ];
+  }
+
+  static TaskSummary _summaryFrom(List<SiteTask> tasks) {
+    final total = tasks.length;
+    final done = tasks.where((t) => t.isDone).length;
+    final prog = tasks.where((t) => t.isInProgress).length;
+    return TaskSummary(
       total: total,
       done: done,
       inProgress: prog,
       pending: total - done - prog,
-      overall: total == 0 ? 0 : _tasks.fold<double>(0, (s, t) => s + t.progress) / total,
+      overall: total == 0
+          ? 0
+          : tasks.fold<double>(0, (s, t) => s + t.progress) / total,
     );
+  }
+
+  /// Apply a saved update immediately (before the next refresh).
+  void applySaved(SiteTask updated) {
+    _tasks = [for (final t in _tasks) t.id == updated.id ? updated : t];
+    _summary = _summaryFrom(_tasks);
     notifyListeners();
   }
 
@@ -268,6 +357,7 @@ class TaskStore extends ChangeNotifier {
     _projectName = '';
     _summary = TaskSummary.empty;
     _tasks = [];
+    _milestones = [];
     _local = false;
     _pending = 0;
     TaskApi.localMode = false;

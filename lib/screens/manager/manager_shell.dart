@@ -80,7 +80,7 @@ class _ManagerShellState extends State<ManagerShell> {
       AppRole.superAdmin => 'SUPERADMIN',
       AppRole.projectManager => 'PROJECT MANAGER',
       AppRole.teamLead => 'TEAM LEAD',
-      _ => 'CMS',
+      _ => 'SOLAROPS',
     };
 
     final names = <String>{

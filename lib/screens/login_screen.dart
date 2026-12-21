@@ -114,16 +114,8 @@ class _LoginScreenState extends State<LoginScreen>
                 child: Column(children: [
                   const SizedBox(height: 52),
                   _logo(),
-                  const SizedBox(height: 16),
-                  Text('CMS Site Manager AI',
-                      style: TextStyle(
-                        color: AppTheme.textPrimary,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                      )),
-                  const SizedBox(height: 5),
-                  Text('Solar Site Construction Management',
+                  const SizedBox(height: 8),
+                  Text('Solar Site Monitoring & Operations',
                       style: TextStyle(
                           color: AppTheme.textMuted,
                           fontSize: 13,
@@ -143,23 +135,10 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _logo() => Container(
-        width: 88, height: 88,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: LinearGradient(
-            colors: [AppTheme.primary, AppTheme.accent],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withOpacity(AppTheme.isLight ? 0.22 : 0.5),
-              blurRadius: 28, spreadRadius: 4,
-            ),
-          ],
-        ),
-        child: const Icon(Icons.engineering_rounded, color: Colors.white, size: 44),
+  Widget _logo() => Image.asset(
+        'assets/images/solarops_logo.png',
+        width: 250,
+        fit: BoxFit.contain,
       );
 
   Widget _card() {
@@ -305,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen>
           Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.shield_outlined, color: AppTheme.textMuted, size: 13),
             const SizedBox(width: 5),
-            Text('CMS v11.0  •  Solar Site Platform',
+            Text('SolarOps v12.0  •  Solar Site Platform',
                 style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
           ]),
         ]),

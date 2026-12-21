@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'settings_screen.dart';
 
 /// Shown when the logged-in user is NOT a Site Engineer.
 /// All other roles (PMC Head, Team Leader, Coordinator, etc.) see this screen
@@ -24,14 +25,21 @@ class RoleDashboard extends StatelessWidget {
             backgroundColor: AppTheme.surface,
             appBar: AppBar(
               title: Row(children: [
-                Icon(Icons.construction_rounded,
-                    color: AppTheme.accent, size: 20),
+                Icon(Icons.solar_power_rounded,
+                    color: AppTheme.accent, size: 22),
                 const SizedBox(width: 8),
                 const Expanded(
-                    child: Text('CMS SITE MANAGER AI',
-                        style: TextStyle(letterSpacing: 1.5))),
+                    child: Text('SOLAROPS',
+                        style: TextStyle(letterSpacing: 1.5, fontWeight: FontWeight.w800))),
               ]),
               actions: [
+                IconButton(
+                  icon: Icon(Icons.settings_rounded, color: AppTheme.accent),
+                  tooltip: 'Settings & Account',
+                  onPressed: () => Navigator.of(ctx).push(
+                    MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                  ),
+                ),
                 IconButton(
                   icon: Icon(Icons.logout_rounded,
                       color: AppTheme.accentRed),
@@ -160,6 +168,24 @@ class RoleDashboard extends StatelessWidget {
                       label: const Text('SIGN OUT',
                           style: TextStyle(
                             fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(ctx).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SettingsScreen(),
+                      ),
+                    ),
+                    icon: Icon(Icons.settings_outlined,
+                        size: 18, color: AppTheme.textSecondary),
+                    label: Text(
+                      'Account Settings & Deletion',
+                      style: TextStyle(
+                        color: AppTheme.textSecondary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],

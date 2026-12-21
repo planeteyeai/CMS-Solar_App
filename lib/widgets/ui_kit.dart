@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../screens/server_check_screen.dart';
+import '../screens/settings_screen.dart';
 import '../screens/theme_screen.dart';
 import '../services/avatar_service.dart';
 import '../services/site_status_service.dart';
@@ -356,6 +357,10 @@ class ProfileMenu extends StatelessWidget {
         tooltip: 'Account',
         offset: const Offset(0, 46),
         onSelected: (v) {
+          if (v == 'settings') {
+            Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SettingsScreen()));
+          }
           if (v == 'photo') changeProfilePhoto(context, userId, name);
           if (v == 'theme') {
             Navigator.of(context).push(MaterialPageRoute(
@@ -373,6 +378,7 @@ class ProfileMenu extends StatelessWidget {
             SiteStatusService.clearCache();
             onLogout();
           }
+          if (v == 'deleteAccount') showDeleteAccountDialog(context);
         },
         itemBuilder: (_) => [
           PopupMenuItem(
@@ -385,6 +391,14 @@ class ProfileMenu extends StatelessWidget {
             ]),
           ),
           const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'settings',
+            child: Row(children: [
+              Icon(Icons.settings_rounded, color: AppTheme.accent, size: 18),
+              SizedBox(width: 10),
+              Text('Settings & Account'),
+            ]),
+          ),
           PopupMenuItem(
             value: 'photo',
             child: Row(children: [
@@ -415,6 +429,17 @@ class ProfileMenu extends StatelessWidget {
               Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 18),
               SizedBox(width: 10),
               Text('Log out'),
+            ]),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'deleteAccount',
+            child: Row(children: [
+              Icon(Icons.person_remove_alt_1_rounded,
+                  color: AppTheme.accentRed, size: 18),
+              SizedBox(width: 10),
+              Text('Delete account',
+                  style: TextStyle(color: AppTheme.accentRed)),
             ]),
           ),
         ],

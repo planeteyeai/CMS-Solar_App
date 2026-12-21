@@ -7,7 +7,7 @@ import '../../services/task_service.dart';
 import '../../services/analytics_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
-import '../theme_screen.dart';
+import '../settings_screen.dart';
 import 'se_tasks.dart';
 import 'se_history.dart';
 import 'se_home.dart';
@@ -46,7 +46,7 @@ class _SiteEngineerShellState extends State<SiteEngineerShell> {
         SeHomeTab(onLogout: _logout),
         const SeTasksTab(),
         SeHistoryTab(key: _historyKey),
-        const SafeArea(child: ThemeTab(showHeader: true)),
+        const SafeArea(child: SettingsTab(showHeader: true)),
       ]),
       bottomNavigationBar: AppBottomNav(
         index: _tab,
@@ -54,7 +54,7 @@ class _SiteEngineerShellState extends State<SiteEngineerShell> {
           setState(() => _tab = i);
           
           // Track tab navigation
-          final tabNames = ['Home', 'Tasks', 'History', 'Theme'];
+          final tabNames = ['Home', 'Tasks', 'History', 'Settings'];
           if (i < tabNames.length) {
             AnalyticsService.instance.logEvent('tab_navigation', parameters: {
               'tab_name': tabNames[i],
@@ -68,7 +68,7 @@ class _SiteEngineerShellState extends State<SiteEngineerShell> {
           AppNavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
           AppNavItem(Icons.checklist_rtl_rounded, Icons.fact_check_rounded, 'Tasks'),
           AppNavItem(Icons.history_outlined, Icons.history_rounded, 'History'),
-          AppNavItem(Icons.palette_outlined, Icons.palette_rounded, 'Theme'),
+          AppNavItem(Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
         ],
       ),
     );
