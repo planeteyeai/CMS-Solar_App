@@ -23,7 +23,7 @@ if (keystorePropertiesFile.exists()) {
 // Support GitHub Actions environment variables for CI/CD
 def keystorePassword = System.getenv("STORE_PASSWORD") ?: keystoreProperties.getProperty('storePassword')
 def keyPassword = System.getenv("KEY_PASSWORD") ?: keystoreProperties.getProperty('keyPassword')
-def keyAlias = System.getenv("KEY_ALIAS") ?: keystoreProperties.getProperty('keyAlias')
+def keyAliasValue = System.getenv("KEY_ALIAS") ?: keystoreProperties.getProperty('keyAlias')
 def keystorePath = System.getenv("KEYSTORE_PATH") ?: keystoreProperties.getProperty('storeFile')
 
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
@@ -62,16 +62,16 @@ android {
     signingConfigs {
         release {
             // Use environment variables in CI or key.properties locally
-            if (keystorePassword && keyPassword && keyAlias && keystorePath) {
-                keyAlias keyAlias
-                keyPassword keyPassword
+            if (keystorePassword && keyPassword && keyAliasValue && keystorePath) {
                 storeFile file(keystorePath)
                 storePassword keystorePassword
+                keyAlias keyAliasValue
+                keyPassword keyPassword
             } else if (keystorePropertiesFile.exists()) {
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
                 storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
                 storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
             }
         }
     }
