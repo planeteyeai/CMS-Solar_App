@@ -89,6 +89,6 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.cms.sitemanager
           releaseFiles: build/app/outputs/bundle/release/app-release.aab
-          track: Alpha
+          track: alpha
           status: completed
           inAppUpdatePriority: 2
